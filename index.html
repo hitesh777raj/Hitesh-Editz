@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>I ❤️ PDF - Premium Editor & Compressor</title>
+    
+    <!-- Libraries -->
+    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root { --primary: #e5322d; --dark: #1e1e2d; --bg: #f4f4f9; }
+        body { font-family: 'Poppins', sans-serif; background: var(--bg); margin: 0; }
+        
+        /* Navbar */
+        nav { background: #fff; padding: 15px 5%; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .logo { color: var(--primary); font-size: 24px; font-weight: bold; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+
+        /* Main Section */
+        .container { max-width: 1100px; margin: 40px auto; padding: 20px; text-align: center; }
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+        .tool-card { background: #fff; padding: 30px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); cursor: pointer; transition: 0.3s; border: 1px solid transparent; }
+        .tool-card:hover { transform: translateY(-5px); border-color: var(--primary); box-shadow: 0 10px 25px rgba(229, 50, 45, 0.1); }
+        .tool-card i { font-size: 45px; color: var(--primary); margin-bottom: 15px; }
+
+        /* Editor & UI */
+        #main-editor { display: none; background: #fff; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; background: #f8f9fa; padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #eee; }
+        
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-dark { background: var(--dark); color: white; }
+        .btn-save { background: #28a745; color: white; margin-left: auto; }
+
+        #viewer-container { background: #525659; padding: 30px; border-radius: 10px; max-height: 600px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+        .page-wrapper { position: relative; background: white; box-shadow: 0 0 15px rgba(0,0,0,0.3); }
+
+        .draggable { position: absolute; cursor: move; user-select: none; border: 1px dashed transparent; }
+        .draggable:hover { border: 1px dashed var(--primary); }
+        .white-patch { background: white; border: 1px solid #ddd; }
+
+        /* Compression Slider */
+        .compress-info { background: #fff5f5; padding: 15px; border-radius: 10px; border: 1px solid #ffebeb; margin-top: 10px; }
+        input[type="range"] { width: 200px; accent-color: var(--primary); }
+
+        .hidden { display: none; }
+        .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
+    </style>
+</head>
+<body>
+
+<div id="loading" class="loading-overlay">
+    <i class="fas fa-spinner fa-spin fa-3x" style="color:var(--primary)"></i>
+    <h3 id="load-text">Processing PDF...</h3>
+</div>
+
+<nav>
+    <a href="#" class="logo"><i class="fas fa-heart"></i> I ❤️ PDF</a>
+    <span>Premium Web Tool</span>
+</nav>
+
+<div class="container">
+    <!-- Home Selection -->
+    <div id="home-screen">
+        <h1 style="font-size: 2.5rem; margin-bottom: 10px;">The Ultimate PDF Solution</h1>
+        <p style="color: #666; margin-bottom: 40px;">Edit, Compress, and Convert PDF files for free.</p>
+        
+        <div class="card-grid">
+            <div class="tool-card" onclick="startTool('edit')">
+                <i class="fas fa-edit"></i>
+                <h3>Edit PDF</h3>
+                <p>Add text, change dates, and erase content.</p>
+            </div>
+            <div class="tool-card" onclick="startTool('compress')">
+                <i class="fas fa-file-contract"></i>
+                <h3>Compress PDF</h3>
+                <p>Reduce file size (Decrease MBs) effectively.</p>
+            </div>
+            <div class="tool-card" onclick="startTool('image')">
+                <i class="fas fa-images"></i>
+                <h3>Image to PDF</h3>
+                <p>Create PDF from your images instantly.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Editor Screen -->
+    <div id="main-editor">
+        <div style="text-align: left; margin-bottom: 20px;">
+            <button class="btn btn-dark" onclick="window.location.reload()"><i class="fas fa-arrow-left"></i> Exit</button>
+        </div>
+
+        <div id="upload-box" style="border: 3px dashed #ddd; padding: 60px; border-radius: 20px;">
+            <input type="file" id="file-input" class="hidden" multiple>
+            <label for="file-input" style="cursor:pointer;">
+                <i class="fas fa-file-upload fa-4x" style="color:var(--primary)"></i>
+                <h2 id="upload-msg">Select PDF File</h2>
+            </label>
+        </div>
+
+        <div id="editor-interface" class="hidden">
+            <div class="toolbar">
+                <div id="edit-controls" class="tool-group" style="display:flex; gap:10px; align-items:center;">
+                    <input type="text" id="add-text-input" placeholder="Type new text...">
+                    <select id="text-weight">
+                        <option value="normal">Normal</option>
+                        <option value="bold">Bold</option>
+                    </select>
+                    <input type="color" id="text-color" value="#000000">
+                    <button class="btn btn-primary" onclick="addNewText()">+ Add Text</button>
+                    <button class="btn btn-dark" onclick="addWhitePatch()"><i class="fas fa-eraser"></i> Erase</button>
+                </div>
+
+                <div id="compress-controls" class="hidden">
+                    <div class="compress-info">
+                        <b>Target Quality:</b> <span id="q-val">50</span>% 
+                        <input type="range" id="quality-slider" min="5" max="100" value="50" oninput="document.getElementById('q-val').innerText=this.value">
+                        <small>(Lower % = Smaller File Size)</small>
+                    </div>
+                </div>
+
+                <button class="btn btn-save" onclick="handleFinalExport()">
+                    <i class="fas fa-download"></i> Save & Download
+                </button>
+            </div>
+
+            <div id="viewer-container"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let mode = '';
+    let originalPdfBytes = null;
+    let pdfjsDoc = null;
+
+    function startTool(t) {
+        mode = t;
+        document.getElementById('home-screen').classList.add('hidden');
+        document.getElementById('main-editor').style.display = 'block';
+        if(t === 'image') {
+            document.getElementById('upload-msg').innerText = "Select Images (JPG/PNG)";
+            document.getElementById('file-input').accept = "image/*";
+        } else {
+            document.getElementById('upload-msg').innerText = "Select PDF File";
+            document.getElementById('file-input').accept = "application/pdf";
+        }
+    }
+
+    document.getElementById('file-input').addEventListener('change', async (e) => {
+        const files = e.target.files;
+        if (!files.length) return;
+
+        document.getElementById('upload-box').classList.add('hidden');
+        document.getElementById('editor-interface').classList.remove('hidden');
+
+        if (mode === 'edit' || mode === 'compress') {
+            originalPdfBytes = await files[0].arrayBuffer();
+            if (mode === 'compress') {
+                document.getElementById('edit-controls').classList.add('hidden');
+                document.getElementById('compress-controls').classList.remove('hidden');
+            }
+            renderPdf();
+        } else {
+            document.getElementById('viewer-container').innerHTML = `<h2 style="color:white">Total ${files.length} Images Selected</h2>`;
+        }
+    });
+
+    async function renderPdf() {
+        const container = document.getElementById('viewer-container');
+        container.innerHTML = '';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+        
+        pdfjsDoc = await pdfjsLib.getDocument({ data: originalPdfBytes }).promise;
+
+        for (let i = 1; i <= pdfjsDoc.numPages; i++) {
+            const page = await pdfjsDoc.getPage(i);
+            const viewport = page.getViewport({ scale: 1.5 });
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'page-wrapper';
+            wrapper.id = `page-${i}`;
+            wrapper.style.width = viewport.width + 'px';
+            wrapper.style.height = viewport.height + 'px';
+
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width; canvas.height = viewport.height;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+
+            wrapper.appendChild(canvas);
+            container.appendChild(wrapper);
+        }
+    }
+
+    function addNewText() {
+        const val = document.getElementById('add-text-input').value;
+        if (!val) return;
+        const el = document.createElement('div');
+        el.className = 'draggable';
+        el.innerText = val;
+        el.style.color = document.getElementById('text-color').value;
+        el.style.fontWeight = document.getElementById('text-weight').value;
+        el.style.fontSize = '20px';
+        el.style.top = '50px'; el.style.left = '50px';
+        makeDraggable(el);
+        document.getElementById('page-1').appendChild(el);
+    }
+
+    function addWhitePatch() {
+        const el = document.createElement('div');
+        el.className = 'draggable white-patch';
+        el.style.width = '100px'; el.style.height = '30px';
+        el.style.top = '100px'; el.style.left = '50px';
+        makeDraggable(el);
+        document.getElementById('page-1').appendChild(el);
+    }
+
+    function makeDraggable(el) {
+        let x = 0, y = 0, x1 = 0, y1 = 0;
+        el.onmousedown = (e) => {
+            x1 = e.clientX; y1 = e.clientY;
+            document.onmouseup = () => { document.onmouseup = null; document.onmousemove = null; };
+            document.onmousemove = (e) => {
+                x = x1 - e.clientX; y = y1 - e.clientY;
+                x1 = e.clientX; y1 = e.clientY;
+                el.style.top = (el.offsetTop - y) + "px";
+                el.style.left = (el.offsetLeft - x) + "px";
+            };
+        };
+    }
+
+    async function handleFinalExport() {
+        document.getElementById('loading').style.display = 'flex';
+        const { PDFDocument, rgb, StandardFonts } = PDFLib;
+
+        // MODE: IMAGE TO PDF
+        if (mode === 'image') {
+            const doc = new jspdf.jsPDF();
+            const files = document.getElementById('file-input').files;
+            for(let i=0; i<files.length; i++) {
+                const imgData = await readFile(files[i]);
+                if(i > 0) doc.addPage();
+                doc.addImage(imgData, 'JPEG', 10, 10, 190, 150);
+            }
+            saveAndFinish(doc.output('blob'));
+            return;
+        }
+
+        // MODE: COMPRESS (Real Size Reduction)
+        if (mode === 'compress') {
+            const quality = document.getElementById('quality-slider').value / 100;
+            const doc = new jspdf.jsPDF();
+            
+            for (let i = 1; i <= pdfjsDoc.numPages; i++) {
+                const page = await pdfjsDoc.getPage(i);
+                const viewport = page.getViewport({ scale: quality * 2 }); // Resolution based on slider
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width; canvas.height = viewport.height;
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                
+                const imgData = canvas.toDataURL('image/jpeg', quality); // Quality compression
+                if(i > 1) doc.addPage([viewport.width, viewport.height]);
+                else { doc.deletePage(1); doc.addPage([viewport.width, viewport.height]); }
+                
+                doc.addImage(imgData, 'JPEG', 0, 0, viewport.width, viewport.height);
+            }
+            saveAndFinish(doc.output('blob'));
+            return;
+        }
+
+        // MODE: EDIT
+        const editPdf = await PDFDocument.load(originalPdfBytes);
+        const pages = editPdf.getPages();
+        const fontN = await editPdf.embedFont(StandardFonts.Helvetica);
+        const fontB = await editPdf.embedFont(StandardFonts.HelveticaBold);
+
+        for(let i=1; i<=pages.length; i++) {
+            const wrapper = document.getElementById(`page-${i}`);
+            const pdfPage = pages[i-1];
+            const { width, height } = pdfPage.getSize();
+            const canvas = wrapper.querySelector('canvas');
+            const sX = width / canvas.width;
+            const sY = height / canvas.height;
+
+            wrapper.querySelectorAll('.draggable').forEach(el => {
+                const x = parseInt(el.style.left) * sX;
+                const y = height - (parseInt(el.style.top) * sY) - (el.offsetHeight * sY);
+                if(el.classList.contains('white-patch')) {
+                    pdfPage.drawRectangle({ x, y, width: el.offsetWidth*sX, height: el.offsetHeight*sY, color: rgb(1,1,1)});
+                } else {
+                    pdfPage.drawText(el.innerText, { x, y: y+2, size: 20*sX, font: el.style.fontWeight==='bold'?fontB:fontN, color: hexToRgb(el.style.color)});
+                }
+            });
+        }
+        const savedBytes = await editPdf.save();
+        saveAndFinish(new Blob([savedBytes]));
+    }
+
+    function saveAndFinish(blob) {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `ILovePDF_Result_${Date.now()}.pdf`;
+        link.click();
+        document.getElementById('loading').style.display = 'none';
+        alert("Action Completed Successfully!");
+    }
+
+    function readFile(file) { return new Promise(r => { const fr = new FileReader(); fr.onload = e => r(e.target.result); fr.readAsDataURL(file); }); }
+    function hexToRgb(hex) {
+        const r = parseInt(hex.slice(1,3), 16)/255;
+        const g = parseInt(hex.slice(3,5), 16)/255;
+        const b = parseInt(hex.slice(5,7), 16)/255;
+        return PDFLib.rgb(r,g,b);
+    }
+</script>
+
+</body>
+</html>
